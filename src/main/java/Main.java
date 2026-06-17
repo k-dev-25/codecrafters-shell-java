@@ -11,8 +11,14 @@ public class Main {
                 System.out.println(input);
             } else if(command.equals("exit")){
                 break;
-            }
-            else {
+            } else if(command.equals("type")){
+                String input = scanner.next().trim();
+                if(input.equals("echo") || input.equals("exit")){
+                    System.out.printf("%s is a shell builtin\n", input);
+                } else{
+                    System.out.printf("%s: not found\n", input);
+                }
+            } else {
                 System.out.printf("%s: command not found\n", command);
             }
         }
