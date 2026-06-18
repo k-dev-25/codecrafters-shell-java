@@ -11,7 +11,9 @@ public class Main {
             System.out.print("$ ");
             String command = scanner.next();
             String commandPath = locateExecutable(command);
-            if (command.equals("echo")) {
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+            } else if (command.equals("echo")) {
                 String input = scanner.nextLine().trim();
                 System.out.println(input);
             } else if (command.equals("exit")) {
