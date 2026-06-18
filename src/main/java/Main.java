@@ -23,7 +23,8 @@ public class Main {
                 String fullPath = locateExecutable(input);
                 if (input.equals("echo") ||
                         input.equals("exit") ||
-                        input.equals("type")) {
+                        input.equals("type") ||
+                        input.equals("pwd")) {
                     System.out.printf("%s is a shell builtin\n", input);
                 } else if (!fullPath.isEmpty()) {
                     System.out.println(input + " is " + fullPath);
