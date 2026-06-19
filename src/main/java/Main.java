@@ -136,23 +136,19 @@ public class Main {
                 } else {
                     currentToken.append(c);
                 }
-            }
-            else if (c == '\'' && !inDoubleQuotes) {
+            } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
-            }
-            else if (c == '"' && !inSingleQuotes) {
+            } else if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
                 hasContent = true;
-            }
-            else if (c == ' ' && !inSingleQuotes && !inDoubleQuotes) {
+            } else if (c == ' ' && !inSingleQuotes && !inDoubleQuotes) {
                 if (hasContent || currentToken.length() > 0) {
                     tokens.add(currentToken.toString());
                     currentToken.setLength(0);
                     hasContent = false;
                 }
-            }
-            else {
+            } else {
                 currentToken.append(c);
             }
         }
@@ -162,38 +158,6 @@ public class Main {
         }
 
         return tokens;
-    }
-
-    List<String> tokens = new ArrayList<>();
-    StringBuilder currentToken = new StringBuilder();
-    boolean inSingleQuotes = false;
-    boolean hasContent = false;
-
-    for(
-    int i = 0;i<input.length();i++)
-    {
-        char c = input.charAt(i);
-
-        if (c == '\'') {
-            inSingleQuotes = !inSingleQuotes;
-            hasContent = true;
-        } else if (c == ' ' && !inSingleQuotes) {
-            if (hasContent || currentToken.length() > 0) {
-                tokens.add(currentToken.toString());
-                currentToken.setLength(0);
-                hasContent = false;
-            }
-        } else {
-            currentToken.append(c);
-        }
-    }
-
-    if(hasContent||currentToken.length()>0)
-    {
-        tokens.add(currentToken.toString());
-    }
-
-    return tokens;
     }
 
     private static void runExecutable(String command, String[] commandArgs) {
