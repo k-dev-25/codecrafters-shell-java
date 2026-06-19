@@ -52,14 +52,14 @@ public class Main {
             }
         });
         builtins.put("cd", args -> {
-            if(args.length == 0 || args[0].equals("~")){
+            if (args.length == 0 || args[0].equals("~")) {
                 currentDirectory = currentDirectory.resolve(homeDir).normalize();
             } else {
                 Path targetPath = currentDirectory.resolve(args[0]).normalize();
-                if(Files.isDirectory(targetPath)){
+                if (Files.isDirectory(targetPath)) {
                     currentDirectory = currentDirectory.resolve(targetPath).normalize();
                 } else {
-                    System.out.println("cd: "+ targetPath.toString() +": No such file or directory");
+                    System.out.println("cd: " + targetPath.toString() + ": No such file or directory");
                 }
             }
 
@@ -70,25 +70,30 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String inputLine = scanner.nextLine();
-            String[] commandsArray = inputLine.trim().split(" ");
-            if (commandsArray.length > 0 && !commandsArray[0].isEmpty()) {
-                String command = commandsArray[0];
+            String inputLine = scanner.nextLine().trim();
+            if (inputLine.isEmpty())
+                continue;
 
-                String[] commandArgs = java.util.Arrays.copyOfRange(commandsArray, 1, commandsArray.length);
-
-                if (builtins.containsKey(command)) {
-                    builtins.get(command).execute(commandArgs);
-                } else if (locateExecutable(command) != null) {
-                    runExecutable(command, commandArgs);
-                } else {
-                    System.out.printf("%s: command not found\n", commandsArray[0]);
-                }
+            List<String> tokens = parseArguments(inputLine);
+            if (tokens.isEmpty()) {
+                continue;
             }
+
+            String command = tokens.get(0);
+            String[] commandArgs = tokens.subList(1, tokens.size()).toArray(new String[0]);
+
+            if (builtins.containsKey(command)) {
+                builtins.get(command).execute(commandArgs);
+            } else if (locateExecutable(command) != null) {
+                runExecutable(command, commandArgs);
+            } else {
+                System.out.printf("%s: command not found\n", command);
+            }
+
         }
     }
 
-    public static Path locateExecutable(String command) {
+    private static Path locateExecutable(String command) {
         String paths = System.getenv("PATH");
         String[] path = paths.split(File.pathSeparator);
         Path fullPath = null;
@@ -102,7 +107,37 @@ public class Main {
         return fullPath;
     }
 
-    public static void runExecutable(String command, String[] commandArgs) {
+    private static List<String> parseArguments(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasContent = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                hasContent = true;
+            } else if (c == ' ' && !inSingleQuotes) {
+                if (hasContent || currentToken.length() > 0) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasContent = false;
+                }
+            } else {
+                currentToken.append(c);
+            }
+        }
+
+        if (hasContent || currentToken.length() > 0) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
+    }
+
+    private static void runExecutable(String command, String[] commandArgs) {
         List<String> fullCommand = new ArrayList<>();
         fullCommand.add(command);
         Collections.addAll(fullCommand, commandArgs);
