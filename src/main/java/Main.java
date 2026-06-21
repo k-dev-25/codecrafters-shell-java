@@ -73,7 +73,7 @@ public class Main {
         PrintStream originalOut = System.out;
         PrintStream originalErr = System.err;
 
-                while (true) {
+        while (true) {
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
             if (inputLine.isEmpty())
@@ -91,7 +91,7 @@ public class Main {
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
 
-                if (token.equals(">") || token.equals("1>") || token.equals(">>") ||
+                if (token.equals(">") || token.equals("1>") || token.equals(">>") || token.equals("1>>") ||
                         token.equals("2>") || token.equals("2>>")) {
                     redirectionType = token;
                     if (i + 1 < tokens.size()) {
@@ -120,7 +120,8 @@ public class Main {
 
                 if (redirectionType != null && targetFileName != null) {
                     targetFile = currentDirectory.resolve(targetFileName).toFile();
-                    append = redirectionType.equals(">>") || redirectionType.equals("1>>") || redirectionType.equals("2>>");
+                    append = redirectionType.equals(">>") || redirectionType.equals("1>>")
+                            || redirectionType.equals("2>>");
                     isStderr = redirectionType.startsWith("2");
 
                     if (targetFile.getParentFile() != null) {
