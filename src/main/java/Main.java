@@ -120,7 +120,7 @@ public class Main {
 
                 if (redirectionType != null && targetFileName != null) {
                     targetFile = currentDirectory.resolve(targetFileName).toFile();
-                    append = redirectionType.equals(">>") || redirectionType.equals("2>>");
+                    append = redirectionType.equals(">>") || redirectionType.equals(">>") || redirectionType.equals("2>>");
                     isStderr = redirectionType.startsWith("2");
 
                     if (targetFile.getParentFile() != null) {
