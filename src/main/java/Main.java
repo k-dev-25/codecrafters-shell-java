@@ -138,10 +138,11 @@ public class Main {
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
                 String marker = " ";
-                if (size > 1) {
+
+                if (size > 0) {
                     if (i == size - 1) {
                         marker = "+";
-                    } else if (i == size - 2) {
+                    } else if (i == size - 2 && size > 2) {
                         marker = "-";
                     }
                 }
@@ -156,10 +157,10 @@ public class Main {
                 BackgroundJob job = activeJobs.get(i);
                 if (job.id == targetId) {
                     String marker = " ";
-                    if (size > 1) {
+                    if (size > 0) {
                         if (i == size - 1) {
                             marker = "+";
-                        } else if (i == size - 2) {
+                        } else if (i == size - 2 && size > 2) {
                             marker = "-";
                         }
                     }
