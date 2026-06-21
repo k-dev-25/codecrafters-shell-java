@@ -73,14 +73,14 @@ public class Main {
         PrintStream originalOut = System.out;
         PrintStream originalErr = System.err;
 
-        while (true) {
+                while (true) {
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
             if (inputLine.isEmpty())
                 continue;
 
             List<String> tokens = parseArguments(inputLine);
-            if (tokens.isEmpty()) {
+            if (tokens == null || tokens.isEmpty()) {
                 continue;
             }
 
@@ -100,6 +100,11 @@ public class Main {
                     break;
                 }
                 commandArgsList.add(token);
+            }
+
+            if (commandArgsList.isEmpty()) {
+                System.out.println("Invalid or empty command context.");
+                continue;
             }
 
             String command = commandArgsList.get(0);
@@ -140,12 +145,14 @@ public class Main {
                 }
 
             } catch (IOException e) {
-                System.out.println("Redirection error: " + e.getMessage());
+                originalErr.println("Redirection error: " + e.getMessage());
             } finally {
                 if (fileOut != null) {
+                    fileOut.flush();
                     fileOut.close();
                 }
                 if (fileErr != null) {
+                    fileErr.flush();
                     fileErr.close();
                 }
                 System.setOut(originalOut);
