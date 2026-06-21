@@ -1,4 +1,5 @@
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -67,6 +68,8 @@ public class Main {
                 }
             }
         });
+
+        builtins.put("jobs", args -> {});
     }
 
     public static void main(String[] args) throws Exception {
@@ -119,7 +122,7 @@ public class Main {
                 boolean isStderr = false;
 
                 if (redirectionType != null && targetFileName != null) {
-                    targetFile = currentDirectory.resolve(targetFileName).toFile();
+                    targetFile = currentDirectory.resolve(targetFileName).normalize().toFile();
                     append = redirectionType.equals(">>") || redirectionType.equals("1>>")
                             || redirectionType.equals("2>>");
                     isStderr = redirectionType.startsWith("2");
@@ -129,10 +132,10 @@ public class Main {
                     }
 
                     if (isStderr) {
-                        fileErr = new PrintStream(new java.io.FileOutputStream(targetFile, append));
+                        fileErr = new PrintStream(new FileOutputStream(targetFile, append));
                         System.setErr(fileErr);
                     } else {
-                        fileOut = new PrintStream(new java.io.FileOutputStream(targetFile, append));
+                        fileOut = new PrintStream(new FileOutputStream(targetFile, append));
                         System.setOut(fileOut);
                     }
                 }
