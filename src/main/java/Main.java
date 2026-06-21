@@ -108,13 +108,26 @@ public class Main {
         }
 
         public static synchronized void reapDeadJobs() {
-            activeJobs.removeIf(job -> {
+            for (int i = 0; i < activeJobs.size(); i++) {
+                BackgroundJob job = activeJobs.get(i);
+
                 if (!job.process.isAlive()) {
-                    System.out.printf("[%d]+  Done                 %s\n", job.id, job.command);
-                    return true;
+                    int size = activeJobs.size();
+                    String marker = " ";
+
+                    if (i == size - 1) {
+                        marker = "+";
+                    } else if (i == size - 2) {
+                        marker = "-";
+                    }
+
+                    System.out.printf("[%d]%s  Done                 %s\n", job.id, marker, job.command);
+
+                    activeJobs.remove(i);
+
+                    i--;
                 }
-                return false;
-            });
+            }
         }
 
         public static synchronized void printActiveJobs() {
@@ -163,7 +176,7 @@ public class Main {
         PrintStream originalErr = System.err;
 
         while (true) {
-            
+
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
             if (inputLine.isEmpty()) {
