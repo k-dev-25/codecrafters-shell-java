@@ -1,4 +1,7 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -33,6 +36,7 @@ public class Main {
         builtins.put("echo", args -> {
             System.out.println(String.join(" ", args));
         });
+
         builtins.put("type", args -> {
             if (args.length == 0) {
                 return;
@@ -51,22 +55,24 @@ public class Main {
                 }
             }
         });
+
         builtins.put("cd", args -> {
             if (args.length == 0 || args[0].equals("~")) {
                 currentDirectory = currentDirectory.resolve(homeDir).normalize();
             } else {
                 Path targetPath = currentDirectory.resolve(args[0]).normalize();
                 if (Files.isDirectory(targetPath)) {
-                    currentDirectory = currentDirectory.resolve(targetPath).normalize();
+                    currentDirectory = targetPath;
                 } else {
                     System.out.println("cd: " + targetPath.toString() + ": No such file or directory");
                 }
             }
-
         });
     }
 
     public static void main(String[] args) throws Exception {
+        PrintStream originalOut = System.out;
+        PrintStream originalErr = System.err;
 
         while (true) {
             System.out.print("$ ");
@@ -79,32 +85,87 @@ public class Main {
                 continue;
             }
 
-            String command = tokens.get(0);
-            String[] commandArgs = tokens.subList(1, tokens.size()).toArray(new String[0]);
+            List<String> commandArgsList = new ArrayList<>();
+            String redirectionType = null;
+            String targetFileName = null;
 
-            if (builtins.containsKey(command)) {
-                builtins.get(command).execute(commandArgs);
-            } else if (locateExecutable(command) != null) {
-                runExecutable(command, commandArgs);
-            } else {
-                System.out.printf("%s: command not found\n", command);
+            for (int i = 0; i < tokens.size(); i++) {
+                String token = tokens.get(i);
+
+                if (token.equals(">") || token.equals("1>") || token.equals(">>")) {
+                    redirectionType = token;
+                    if (i + 1 < tokens.size()) {
+                        targetFileName = tokens.get(i + 1);
+                    }
+                    break;
+                }
+                commandArgsList.add(token);
             }
 
+            String command = commandArgsList.get(0);
+            String[] commandArgs = commandArgsList.subList(1, commandArgsList.size()).toArray(new String[0]);
+
+            PrintStream fileOut = null;
+
+            try {
+                if (redirectionType != null && targetFileName != null) {
+                    File targetFile = currentDirectory.resolve(targetFileName).toFile();
+                    boolean append = redirectionType.equals(">>");
+                    fileOut = new PrintStream(new FileOutputStream(targetFile, append));
+                    System.setOut(fileOut);
+                }
+
+                if (builtins.containsKey(command)) {
+                    builtins.get(command).execute(commandArgs);
+                } else if (locateExecutable(command) != null) {
+                    runExecutable(command, commandArgs);
+                } else {
+                    System.out.printf("%s: command not found\n", command);
+                }
+
+            } catch (IOException e) {
+                System.out.println("Redirection error: " + e.getMessage());
+            } finally {
+                if (fileOut != null) {
+                    fileOut.close();
+                }
+                System.setOut(originalOut);
+                System.setErr(originalErr);
+            }
         }
     }
 
     private static Path locateExecutable(String command) {
         String paths = System.getenv("PATH");
+        if (paths == null) return null;
         String[] path = paths.split(File.pathSeparator);
-        Path fullPath = null;
         for (String dir : path) {
             Path fileToCheck = Paths.get(dir).resolve(command);
             if (Files.exists(fileToCheck) && Files.isExecutable(fileToCheck)) {
-                fullPath = fileToCheck;
-                break;
+                return fileToCheck;
             }
         }
-        return fullPath;
+        return null;
+    }
+
+    private static void runExecutable(String command, String[] commandArgs) {
+        List<String> fullCommand = new ArrayList<>();
+        fullCommand.add(command);
+        Collections.addAll(fullCommand, commandArgs);
+        
+        ProcessBuilder pb = new ProcessBuilder(fullCommand);
+        pb.directory(currentDirectory.toFile());
+        
+        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        
+        try {
+            Process process = pb.start();
+            process.waitFor();
+        } catch (Exception e) {
+            System.out.println("Failed to execute command: " + e.getMessage());
+        }
     }
 
     private static List<String> parseArguments(String input) {
@@ -158,20 +219,5 @@ public class Main {
         }
 
         return tokens;
-    }
-
-    private static void runExecutable(String command, String[] commandArgs) {
-        List<String> fullCommand = new ArrayList<>();
-        fullCommand.add(command);
-        Collections.addAll(fullCommand, commandArgs);
-        ProcessBuilder pb = new ProcessBuilder(fullCommand);
-        pb.directory(currentDirectory.toFile());
-        pb.inheritIO();
-        try {
-            Process process = pb.start();
-            process.waitFor();
-        } catch (Exception e) {
-            System.out.println("Failed to execute command: " + e.getMessage());
-        }
     }
 }
