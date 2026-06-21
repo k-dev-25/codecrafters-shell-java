@@ -110,7 +110,7 @@ public class Main {
         public static synchronized void reapDeadJobs() {
             activeJobs.removeIf(job -> {
                 if (!job.process.isAlive()) {
-                    System.out.printf("[%d]+  Done                    %s\n", job.id, job.command);
+                    System.out.printf("[%d]+  Done                    %s &\n", job.id, job.command);
                     return true;
                 }
                 return false;
@@ -118,26 +118,44 @@ public class Main {
         }
 
         public static synchronized void printActiveJobs() {
-            for (BackgroundJob job : activeJobs) {
-                System.out.printf("[%d]+  Running                 %s &\n", job.id, job.command);
+            int size = activeJobs.size();
+            for (int i = 0; i < size; i++) {
+                BackgroundJob job = activeJobs.get(i);
+
+                String marker = " ";
+                if (i == size - 1) {
+                    marker = "+";
+                } else if (i == size - 2) {
+                    marker = "-";
+                }
+
+                System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
             }
         }
 
         public static synchronized void printSingleJob(int targetId) {
+            int size = activeJobs.size();
             boolean found = false;
-            for (BackgroundJob job : activeJobs) {
+
+            for (int i = 0; i < size; i++) {
+                BackgroundJob job = activeJobs.get(i);
                 if (job.id == targetId) {
-                    System.out.printf("[%d]+  Running                 %s &\n", job.id, job.command);
+                    String marker = " ";
+                    if (i == size - 1) {
+                        marker = "+";
+                    } else if (i == size - 2) {
+                        marker = "-";
+                    }
+
+                    System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
                     found = true;
                     break;
                 }
             }
-
             if (!found) {
                 System.out.printf("jobs: %d: no such job\n", targetId);
             }
         }
-
     }
 
     public static void main(String[] args) throws Exception {
