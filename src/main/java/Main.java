@@ -104,7 +104,6 @@ public class Main {
         public static synchronized int addJob(Process process, String command) {
             int id = nextJobId++;
             activeJobs.add(new BackgroundJob(id, process, command));
-            System.out.printf("[%d] %d\n", id, process.pid());
             return id;
         }
 
