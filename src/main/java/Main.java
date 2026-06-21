@@ -403,18 +403,24 @@ public class Main {
 
             List<ProcessBuilder> builders = new ArrayList<>();
 
-            for (List<String> command : commands) {
-                if (command.isEmpty()) {
-                    return;
-                }
+            for (int i = 0; i < commands.size(); i++) {
+                List<String> command = commands.get(i);
 
                 ProcessBuilder pb = new ProcessBuilder(command);
                 pb.directory(currentDirectory.toFile());
+
+                if (i == 0) {
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                if (i == commands.size() - 1) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
                 builders.add(pb);
             }
-
             List<Process> processes = ProcessBuilder.startPipeline(builders);
 
             for (Process process : processes) {
