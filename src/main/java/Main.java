@@ -399,32 +399,83 @@ public class Main {
 
     private static void executePipeline(List<String> tokens) {
         try {
-            List<List<String>> commands = splitPipeline(tokens);
+            List<List<String>> pipeline = splitPipeline(tokens);
 
-            List<ProcessBuilder> builders = new ArrayList<>();
+            List<Process> processes = new ArrayList<>();
+            List<Thread> feeders = new ArrayList<>();
 
-            for (int i = 0; i < commands.size(); i++) {
-                List<String> command = commands.get(i);
+            java.io.InputStream previousOutput = null;
 
-                ProcessBuilder pb = new ProcessBuilder(command);
-                pb.directory(currentDirectory.toFile());
+            for (int i = 0; i < pipeline.size(); i++) {
 
-                if (i == 0) {
-                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                List<String> commandParts = pipeline.get(i);
+
+                if (commandParts.isEmpty()) {
+                    return;
                 }
 
-                if (i == commands.size() - 1) {
+                boolean isLast = i == pipeline.size() - 1;
+
+                String command = commandParts.get(0);
+                String[] args = commandParts.subList(1, commandParts.size())
+                        .toArray(new String[0]);
+
+                if (builtins.containsKey(command)) {
+
+                    String output = builtinOutput(command, args);
+
+                    if (isLast) {
+                        System.out.print(output);
+                    } else {
+                        previousOutput = new java.io.ByteArrayInputStream(
+                                output.getBytes());
+                    }
+
+                    continue;
+                }
+
+                if (locateExecutable(command) == null) {
+                    System.out.printf("%s: command not found\n", command);
+                    return;
+                }
+
+                ProcessBuilder pb = new ProcessBuilder(commandParts);
+                pb.directory(currentDirectory.toFile());
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                if (isLast) {
                     pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 }
 
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                Process process = pb.start();
+                processes.add(process);
 
-                builders.add(pb);
+                if (previousOutput != null) {
+                    java.io.InputStream source = previousOutput;
+
+                    Thread feeder = new Thread(() -> {
+                        try {
+                            source.transferTo(process.getOutputStream());
+                            process.getOutputStream().close();
+                        } catch (IOException ignored) {
+                        }
+                    });
+
+                    feeder.start();
+                    feeders.add(feeder);
+                }
+
+                if (!isLast) {
+                    previousOutput = process.getInputStream();
+                }
             }
-            List<Process> processes = ProcessBuilder.startPipeline(builders);
 
             for (Process process : processes) {
                 process.waitFor();
+            }
+
+            for (Thread feeder : feeders) {
+                feeder.join();
             }
 
         } catch (Exception e) {
@@ -491,5 +542,37 @@ public class Main {
         }
 
         return tokens;
+    }
+
+    private static String builtinOutput(String command, String[] args) {
+
+        switch (command) {
+            case "echo":
+                return String.join(" ", args) + "\n";
+
+            case "pwd":
+                return currentDirectory + "\n";
+
+            case "type":
+                if (args.length == 0)
+                    return "";
+
+                String target = args[0];
+
+                if (builtins.containsKey(target)) {
+                    return target + " is a shell builtin\n";
+                }
+
+                Path executable = locateExecutable(target);
+
+                if (executable != null) {
+                    return target + " is " + executable + "\n";
+                }
+
+                return target + ": not found\n";
+
+            default:
+                return "";
+        }
     }
 }
