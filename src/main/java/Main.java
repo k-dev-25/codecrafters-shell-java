@@ -107,7 +107,9 @@ public class Main {
             return id;
         }
 
-        public static synchronized void reapDeadJobs() {
+        public static synchronized List<String> reapDeadJobs() {
+            List<String> doneMessages = new ArrayList<>();
+
             for (int i = 0; i < activeJobs.size(); i++) {
                 BackgroundJob job = activeJobs.get(i);
 
@@ -121,27 +123,28 @@ public class Main {
                         marker = "-";
                     }
 
-                    System.out.printf("[%d]%s  Done                 %s\n", job.id, marker, job.command);
+                    String msg = String.format("[%d]%s  Done                 %s", job.id, marker, job.command);
+                    doneMessages.add(msg);
 
                     activeJobs.remove(i);
-
                     i--;
                 }
             }
+            return doneMessages;
         }
 
         public static synchronized void printActiveJobs() {
             int size = activeJobs.size();
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
-
                 String marker = " ";
-                if (i == size - 1) {
-                    marker = "+";
-                } else if (i == size - 2) {
-                    marker = "-";
+                if (size > 1) {
+                    if (i == size - 1) {
+                        marker = "+";
+                    } else if (i == size - 2) {
+                        marker = "-";
+                    }
                 }
-
                 System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
             }
         }
@@ -149,17 +152,17 @@ public class Main {
         public static synchronized void printSingleJob(int targetId) {
             int size = activeJobs.size();
             boolean found = false;
-
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
                 if (job.id == targetId) {
                     String marker = " ";
-                    if (i == size - 1) {
-                        marker = "+";
-                    } else if (i == size - 2) {
-                        marker = "-";
+                    if (size > 1) {
+                        if (i == size - 1) {
+                            marker = "+";
+                        } else if (i == size - 2) {
+                            marker = "-";
+                        }
                     }
-
                     System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
                     found = true;
                     break;
@@ -252,16 +255,30 @@ public class Main {
                     }
                 }
 
-                JobRegistry.reapDeadJobs();
+                List<String> reapedNotices = JobRegistry.reapDeadJobs();
 
-                if (builtins.containsKey(command)) {
+                if (command.equals("jobs")) {
+                    JobRegistry.printActiveJobs();
+
+                    for (String notice : reapedNotices) {
+                        System.out.println(notice);
+                    }
+                } else if (builtins.containsKey(command)) {
+                    for (String notice : reapedNotices) {
+                        System.out.println(notice);
+                    }
                     builtins.get(command).execute(commandArgs);
                 } else if (locateExecutable(command) != null) {
+                    for (String notice : reapedNotices) {
+                        System.out.println(notice);
+                    }
                     runExecutable(command, commandArgs, targetFile, append, isStderr, isBackground);
                 } else {
+                    for (String notice : reapedNotices) {
+                        System.out.println(notice);
+                    }
                     System.out.printf("%s: command not found\n", command);
                 }
-
             } catch (IOException e) {
                 originalErr.println("Redirection error: " + e.getMessage());
             } finally {
