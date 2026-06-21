@@ -101,9 +101,10 @@ public class Main {
         private static final List<BackgroundJob> activeJobs = new ArrayList<>();
         private static int nextJobId = 1;
 
-        public static synchronized int addJob(Process process, String command) {
+        public static synchronized void addJob(Process process, String command) {
             int id = nextJobId++;
-            return id;
+            activeJobs.add(new BackgroundJob(id, process, command));
+            System.out.printf("[%d] %d\n", id, process.pid());
         }
 
         public static synchronized void reapDeadJobs() {
@@ -118,7 +119,7 @@ public class Main {
 
         public static synchronized void printActiveJobs() {
             for (BackgroundJob job : activeJobs) {
-                System.out.printf("[%d]  Running                 %s &\n", job.id, job.command);
+                System.out.printf("[%d]+  Running                 %s &\n", job.id, job.command);
             }
         }
 
@@ -126,7 +127,7 @@ public class Main {
             boolean found = false;
             for (BackgroundJob job : activeJobs) {
                 if (job.id == targetId) {
-                    System.out.printf("[%d]  Running                 %s &\n", job.id, job.command);
+                    System.out.printf("[%d]+  Running                 %s &\n", job.id, job.command);
                     found = true;
                     break;
                 }
@@ -144,12 +145,13 @@ public class Main {
         PrintStream originalErr = System.err;
 
         while (true) {
-            JobRegistry.reapDeadJobs();
 
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
-            if (inputLine.isEmpty())
+            if (inputLine.isEmpty()) {
+                JobRegistry.reapDeadJobs();
                 continue;
+            }
 
             List<String> tokens = parseArguments(inputLine);
             if (tokens == null || tokens.isEmpty()) {
@@ -241,6 +243,8 @@ public class Main {
                 System.setOut(originalOut);
                 System.setErr(originalErr);
             }
+
+            JobRegistry.reapDeadJobs();
         }
     }
 
