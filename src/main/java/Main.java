@@ -73,12 +73,12 @@ public class Main {
             if (args.length > 0) {
                 try {
                     int targetId = Integer.parseInt(args[0]);
-                    JobRegistry.printSingleJob(targetId);
+                    JobRegistry.printSingleJobAndReap(targetId);
                 } catch (NumberFormatException e) {
                     System.out.println("jobs: invalid job id format");
                 }
             } else {
-                JobRegistry.printActiveJobs();
+                JobRegistry.printAllAndReap();
             }
         });
     }
@@ -109,14 +109,14 @@ public class Main {
 
         public static synchronized List<String> reapDeadJobs() {
             List<String> doneMessages = new ArrayList<>();
+            List<BackgroundJob> toRemove = new ArrayList<>();
+            int size = activeJobs.size();
 
-            for (int i = 0; i < activeJobs.size(); i++) {
+            for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
 
                 if (!job.process.isAlive()) {
-                    int size = activeJobs.size();
                     String marker = " ";
-
                     if (i == size - 1) {
                         marker = "+";
                     } else if (i == size - 2) {
@@ -125,50 +125,69 @@ public class Main {
 
                     String msg = String.format("[%d]%s  Done                 %s", job.id, marker, job.command);
                     doneMessages.add(msg);
-
-                    activeJobs.remove(i);
-                    i--;
+                    toRemove.add(job);
                 }
             }
+
+            activeJobs.removeAll(toRemove);
             return doneMessages;
         }
 
-        public static synchronized void printActiveJobs() {
+        public static synchronized void printAllAndReap() {
             int size = activeJobs.size();
+            List<BackgroundJob> toRemove = new ArrayList<>();
+
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
                 String marker = " ";
 
-                if (size > 0) {
-                    if (i == size - 1) {
-                        marker = "+";
-                    } else if (i == size - 2 && size > 2) {
-                        marker = "-";
-                    }
+                if (i == size - 1) {
+                    marker = "+";
+                } else if (i == size - 2) {
+                    marker = "-";
                 }
-                System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
+
+                if (!job.process.isAlive()) {
+                    System.out.printf("[%d]%s  Done                 %s\n", job.id, marker, job.command);
+                    toRemove.add(job);
+                } else {
+                    System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
+                }
             }
+            activeJobs.removeAll(toRemove);
         }
 
-        public static synchronized void printSingleJob(int targetId) {
+        public static synchronized void printSingleJobAndReap(int targetId) {
             int size = activeJobs.size();
             boolean found = false;
+            BackgroundJob jobToRemove = null;
+
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
                 if (job.id == targetId) {
                     String marker = " ";
-                    if (size > 0) {
-                        if (i == size - 1) {
-                            marker = "+";
-                        } else if (i == size - 2 && size > 2) {
-                            marker = "-";
-                        }
+
+                    if (i == size - 1) {
+                        marker = "+";
+                    } else if (i == size - 2) {
+                        marker = "-";
                     }
-                    System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
+
+                    if (!job.process.isAlive()) {
+                        System.out.printf("[%d]%s  Done                 %s\n", job.id, marker, job.command);
+                        jobToRemove = job;
+                    } else {
+                        System.out.printf("[%d]%s  Running                 %s &\n", job.id, marker, job.command);
+                    }
                     found = true;
                     break;
                 }
             }
+
+            if (jobToRemove != null) {
+                activeJobs.remove(jobToRemove);
+            }
+
             if (!found) {
                 System.out.printf("jobs: %d: no such job\n", targetId);
             }
@@ -184,7 +203,10 @@ public class Main {
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
             if (inputLine.isEmpty()) {
-                JobRegistry.reapDeadJobs();
+                // Modified: Now correctly prints reaped jobs if user simply hits Enter
+                for (String notice : JobRegistry.reapDeadJobs()) {
+                    System.out.println(notice);
+                }
                 continue;
             }
 
@@ -256,15 +278,14 @@ public class Main {
                     }
                 }
 
-                List<String> reapedNotices = JobRegistry.reapDeadJobs();
+                // Changed: Avoid pre-reaping when the command itself is `jobs` to preserve
+                // correct output order
+                List<String> reapedNotices = new ArrayList<>();
+                if (!command.equals("jobs")) {
+                    reapedNotices = JobRegistry.reapDeadJobs();
+                }
 
-                if (command.equals("jobs")) {
-                    JobRegistry.printActiveJobs();
-
-                    for (String notice : reapedNotices) {
-                        System.out.println(notice);
-                    }
-                } else if (builtins.containsKey(command)) {
+                if (builtins.containsKey(command)) {
                     for (String notice : reapedNotices) {
                         System.out.println(notice);
                     }
