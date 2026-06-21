@@ -101,10 +101,11 @@ public class Main {
         private static final List<BackgroundJob> activeJobs = new ArrayList<>();
         private static int nextJobId = 1;
 
-        public static synchronized void addJob(Process process, String command) {
+        public static synchronized int addJob(Process process, String command) {
             int id = nextJobId++;
             activeJobs.add(new BackgroundJob(id, process, command));
             System.out.printf("[%d] %d\n", id, process.pid());
+            return id;
         }
 
         public static synchronized void reapDeadJobs() {
