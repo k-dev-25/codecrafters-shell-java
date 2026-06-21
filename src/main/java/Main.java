@@ -91,8 +91,8 @@ public class Main {
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
 
-                if (token.equals(">") || token.equals("1>") || token.equals(">>") || 
-                    token.equals("2>") || token.equals("2>>")) {
+                if (token.equals(">") || token.equals("1>") || token.equals(">>") ||
+                        token.equals("2>") || token.equals("2>>")) {
                     redirectionType = token;
                     if (i + 1 < tokens.size()) {
                         targetFileName = tokens.get(i + 1);
@@ -121,7 +121,7 @@ public class Main {
                     if (targetFile.getParentFile() != null) {
                         targetFile.getParentFile().mkdirs();
                     }
-                    
+
                     if (isStderr) {
                         fileErr = new PrintStream(new java.io.FileOutputStream(targetFile, append));
                         System.setErr(fileErr);
@@ -134,7 +134,7 @@ public class Main {
                 if (builtins.containsKey(command)) {
                     builtins.get(command).execute(commandArgs);
                 } else if (locateExecutable(command) != null) {
-                    runExecutable(command, commandArgs, targetFile, append);
+                    runExecutable(command, commandArgs, targetFile, append, isStderr);
                 } else {
                     System.out.printf("%s: command not found\n", command);
                 }
@@ -144,6 +144,9 @@ public class Main {
             } finally {
                 if (fileOut != null) {
                     fileOut.close();
+                }
+                if (fileErr != null) {
+                    fileErr.close();
                 }
                 System.setOut(originalOut);
                 System.setErr(originalErr);
@@ -165,7 +168,8 @@ public class Main {
         return null;
     }
 
-    private static void runExecutable(String command, String[] commandArgs, File targetFile, boolean append) {
+    private static void runExecutable(String command, String[] commandArgs, File targetFile, boolean append,
+            boolean isStderr) {
         List<String> fullCommand = new ArrayList<>();
         fullCommand.add(command);
         Collections.addAll(fullCommand, commandArgs);
@@ -174,16 +178,26 @@ public class Main {
         pb.directory(currentDirectory.toFile());
 
         if (targetFile != null) {
-            if (append) {
-                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetFile));
+            if (isStderr) {
+                if (append) {
+                    pb.redirectError(ProcessBuilder.Redirect.appendTo(targetFile));
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.to(targetFile));
+                }
+                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             } else {
-                pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
+                if (append) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetFile));
+                } else {
+                    pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
+                }
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
         } else {
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
 
-        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
         try {
