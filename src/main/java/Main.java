@@ -70,7 +70,16 @@ public class Main {
         });
 
         builtins.put("jobs", args -> {
-            JobRegistry.printActiveJobs();
+            if (args.length > 0) {
+                try {
+                    int targetId = Integer.parseInt(args[0]);
+                    JobRegistry.printSingleJob(targetId);
+                } catch (NumberFormatException e) {
+                    System.out.println("jobs: invalid job id format");
+                }
+            } else {
+                JobRegistry.printActiveJobs();
+            }
         });
     }
 
@@ -112,6 +121,22 @@ public class Main {
                 System.out.printf("[%d]  Running                 %s &\n", job.id, job.command);
             }
         }
+
+        public static synchronized void printSingleJob(int targetId) {
+            boolean found = false;
+            for (BackgroundJob job : activeJobs) {
+                if (job.id == targetId) {
+                    System.out.printf("[%d]  Running                 %s &\n", job.id, job.command);
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                System.out.printf("jobs: %d: no such job\n", targetId);
+            }
+        }
+
     }
 
     public static void main(String[] args) throws Exception {
