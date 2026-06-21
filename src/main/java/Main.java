@@ -99,10 +99,10 @@ public class Main {
 
     static class JobRegistry {
         private static final List<BackgroundJob> activeJobs = new ArrayList<>();
-        private static int nextJobId = 1;
 
         public static synchronized int addJob(Process process, String command) {
-            int id = nextJobId++;
+            int maxId = activeJobs.stream().mapToInt(j -> j.id).max().orElse(0);
+            int id = maxId + 1;
             activeJobs.add(new BackgroundJob(id, process, command));
             return id;
         }
