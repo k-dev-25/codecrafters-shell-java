@@ -69,7 +69,49 @@ public class Main {
             }
         });
 
-        builtins.put("jobs", args -> {});
+        builtins.put("jobs", args -> {
+            JobRegistry.printActiveJobs();
+        });
+    }
+
+    static class BackgroundJob {
+        int id;
+        long pid;
+        String command;
+        Process process;
+
+        BackgroundJob(int id, Process process, String command) {
+            this.id = id;
+            this.pid = process.pid();
+            this.command = command;
+            this.process = process;
+        }
+    }
+
+    static class JobRegistry {
+        private static final List<BackgroundJob> activeJobs = new ArrayList<>();
+        private static int nextJobId = 1;
+
+        public static synchronized int addJob(Process process, String command) {
+            int id = nextJobId++;
+            return id;
+        }
+
+        public static synchronized void reapDeadJobs() {
+            activeJobs.removeIf(job -> {
+                if (!job.process.isAlive()) {
+                    System.out.printf("[%d]+  Done                    %s\n", job.id, job.command);
+                    return true;
+                }
+                return false;
+            });
+        }
+
+        public static synchronized void printActiveJobs() {
+            for (BackgroundJob job : activeJobs) {
+                System.out.printf("[%d]  Running                 %s &\n", job.id, job.command);
+            }
+        }
     }
 
     public static void main(String[] args) throws Exception {
@@ -77,6 +119,8 @@ public class Main {
         PrintStream originalErr = System.err;
 
         while (true) {
+            JobRegistry.reapDeadJobs();
+
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
             if (inputLine.isEmpty())
@@ -84,6 +128,16 @@ public class Main {
 
             List<String> tokens = parseArguments(inputLine);
             if (tokens == null || tokens.isEmpty()) {
+                continue;
+            }
+
+            boolean isBackground = false;
+            if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
+                isBackground = true;
+                tokens.remove(tokens.size() - 1);
+            }
+
+            if (tokens.isEmpty()) {
                 continue;
             }
 
@@ -143,7 +197,7 @@ public class Main {
                 if (builtins.containsKey(command)) {
                     builtins.get(command).execute(commandArgs);
                 } else if (locateExecutable(command) != null) {
-                    runExecutable(command, commandArgs, targetFile, append, isStderr);
+                    runExecutable(command, commandArgs, targetFile, append, isStderr, isBackground);
                 } else {
                     System.out.printf("%s: command not found\n", command);
                 }
@@ -180,7 +234,7 @@ public class Main {
     }
 
     private static void runExecutable(String command, String[] commandArgs, File targetFile, boolean append,
-            boolean isStderr) {
+            boolean isStderr, boolean isBackground) {
         List<String> fullCommand = new ArrayList<>();
         fullCommand.add(command);
         Collections.addAll(fullCommand, commandArgs);
@@ -213,7 +267,13 @@ public class Main {
 
         try {
             Process process = pb.start();
-            process.waitFor();
+            if (isBackground) {
+                long pid = process.pid();
+                int jobId = JobRegistry.addJob(process, String.join(" ", fullCommand));
+                System.out.printf("[%d] %d\n", jobId, pid);
+            } else {
+                process.waitFor();
+            }
         } catch (Exception e) {
             System.out.println("Failed to execute command: " + e.getMessage());
         }
