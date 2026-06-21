@@ -128,7 +128,7 @@ public class Main {
                     toRemove.add(job);
                 }
             }
-            
+
             activeJobs.removeAll(toRemove);
             return doneMessages;
         }
@@ -140,7 +140,7 @@ public class Main {
             for (int i = 0; i < size; i++) {
                 BackgroundJob job = activeJobs.get(i);
                 String marker = " ";
-                
+
                 if (i == size - 1) {
                     marker = "+";
                 } else if (i == size - 2) {
@@ -166,7 +166,7 @@ public class Main {
                 BackgroundJob job = activeJobs.get(i);
                 if (job.id == targetId) {
                     String marker = " ";
-                    
+
                     if (i == size - 1) {
                         marker = "+";
                     } else if (i == size - 2) {
@@ -183,11 +183,11 @@ public class Main {
                     break;
                 }
             }
-            
+
             if (jobToRemove != null) {
                 activeJobs.remove(jobToRemove);
             }
-            
+
             if (!found) {
                 System.out.printf("jobs: %d: no such job\n", targetId);
             }
@@ -203,7 +203,7 @@ public class Main {
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
 
-            // Added: A 50ms buffer to allow the OS and JVM to sync process states 
+            // Added: A 50ms buffer to allow the OS and JVM to sync process states
             // and resolve the test runner's race conditions before we evaluate jobs.
             try {
                 Thread.sleep(50);
@@ -286,26 +286,18 @@ public class Main {
                     }
                 }
 
-                List<String> reapedNotices = new ArrayList<>();
-                if (!command.equals("jobs")) {
-                    reapedNotices = JobRegistry.reapDeadJobs();
-                }
-
                 if (builtins.containsKey(command)) {
-                    for (String notice : reapedNotices) {
-                        System.out.println(notice);
-                    }
                     builtins.get(command).execute(commandArgs);
                 } else if (locateExecutable(command) != null) {
-                    for (String notice : reapedNotices) {
-                        System.out.println(notice);
-                    }
                     runExecutable(command, commandArgs, targetFile, append, isStderr, isBackground);
                 } else {
-                    for (String notice : reapedNotices) {
+                    System.out.printf("%s: command not found\n", command);
+                }
+
+                if (!command.equals("jobs")) {
+                    for (String notice : JobRegistry.reapDeadJobs()) {
                         System.out.println(notice);
                     }
-                    System.out.printf("%s: command not found\n", command);
                 }
             } catch (IOException e) {
                 originalErr.println("Redirection error: " + e.getMessage());
