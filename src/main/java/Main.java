@@ -203,8 +203,6 @@ public class Main {
             System.out.print("$ ");
             String inputLine = scanner.nextLine().trim();
 
-            // Added: A 50ms buffer to allow the OS and JVM to sync process states
-            // and resolve the test runner's race conditions before we evaluate jobs.
             try {
                 Thread.sleep(50);
             } catch (InterruptedException e) {
@@ -222,7 +220,10 @@ public class Main {
             if (tokens == null || tokens.isEmpty()) {
                 continue;
             }
-
+            if (tokens.contains("|")) {
+                executePipeline(tokens);
+                continue;
+            }
             boolean isBackground = false;
             if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
                 isBackground = true;
@@ -376,6 +377,55 @@ public class Main {
         }
     }
 
+    private static List<List<String>> splitPipeline(List<String> tokens) {
+        List<List<String>> pipeline = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+
+        for (String token : tokens) {
+            if (token.equals("|")) {
+                pipeline.add(current);
+                current = new ArrayList<>();
+            } else {
+                current.add(token);
+            }
+        }
+
+        if (!current.isEmpty()) {
+            pipeline.add(current);
+        }
+
+        return pipeline;
+    }
+
+    private static void executePipeline(List<String> tokens) {
+        try {
+            List<List<String>> commands = splitPipeline(tokens);
+
+            List<ProcessBuilder> builders = new ArrayList<>();
+
+            for (List<String> command : commands) {
+                if (command.isEmpty()) {
+                    return;
+                }
+
+                ProcessBuilder pb = new ProcessBuilder(command);
+                pb.directory(currentDirectory.toFile());
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                builders.add(pb);
+            }
+
+            List<Process> processes = ProcessBuilder.startPipeline(builders);
+
+            for (Process process : processes) {
+                process.waitFor();
+            }
+
+        } catch (Exception e) {
+            System.out.println("Pipeline error: " + e.getMessage());
+        }
+    }
+
     private static List<String> parseArguments(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
@@ -417,6 +467,14 @@ public class Main {
                     currentToken.setLength(0);
                     hasContent = false;
                 }
+            } else if (c == '|' && !inSingleQuotes && !inDoubleQuotes) {
+                if (hasContent || currentToken.length() > 0) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasContent = false;
+                }
+
+                tokens.add("|");
             } else {
                 currentToken.append(c);
             }
