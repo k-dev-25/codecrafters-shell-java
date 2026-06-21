@@ -1,5 +1,4 @@
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -92,7 +91,8 @@ public class Main {
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
 
-                if (token.equals(">") || token.equals("1>") || token.equals(">>")) {
+                if (token.equals(">") || token.equals("1>") || token.equals(">>") || 
+                    token.equals("2>") || token.equals("2>>")) {
                     redirectionType = token;
                     if (i + 1 < tokens.size()) {
                         targetFileName = tokens.get(i + 1);
@@ -106,16 +106,29 @@ public class Main {
             String[] commandArgs = commandArgsList.subList(1, commandArgsList.size()).toArray(new String[0]);
 
             PrintStream fileOut = null;
+            PrintStream fileErr = null;
 
             try {
                 File targetFile = null;
                 boolean append = false;
+                boolean isStderr = false;
 
                 if (redirectionType != null && targetFileName != null) {
                     targetFile = currentDirectory.resolve(targetFileName).toFile();
-                    append = redirectionType.equals(">>");
-                    fileOut = new PrintStream(new FileOutputStream(targetFile, append));
-                    System.setOut(fileOut);
+                    append = redirectionType.equals(">>") || redirectionType.equals("2>>");
+                    isStderr = redirectionType.startsWith("2");
+
+                    if (targetFile.getParentFile() != null) {
+                        targetFile.getParentFile().mkdirs();
+                    }
+                    
+                    if (isStderr) {
+                        fileErr = new PrintStream(new java.io.FileOutputStream(targetFile, append));
+                        System.setErr(fileErr);
+                    } else {
+                        fileOut = new PrintStream(new java.io.FileOutputStream(targetFile, append));
+                        System.setOut(fileOut);
+                    }
                 }
 
                 if (builtins.containsKey(command)) {
