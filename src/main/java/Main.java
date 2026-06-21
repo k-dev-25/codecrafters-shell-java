@@ -108,9 +108,12 @@ public class Main {
             PrintStream fileOut = null;
 
             try {
+                File targetFile = null;
+                boolean append = false;
+
                 if (redirectionType != null && targetFileName != null) {
-                    File targetFile = currentDirectory.resolve(targetFileName).toFile();
-                    boolean append = redirectionType.equals(">>");
+                    targetFile = currentDirectory.resolve(targetFileName).toFile();
+                    append = redirectionType.equals(">>");
                     fileOut = new PrintStream(new FileOutputStream(targetFile, append));
                     System.setOut(fileOut);
                 }
@@ -118,7 +121,7 @@ public class Main {
                 if (builtins.containsKey(command)) {
                     builtins.get(command).execute(commandArgs);
                 } else if (locateExecutable(command) != null) {
-                    runExecutable(command, commandArgs);
+                    runExecutable(command, commandArgs, targetFile, append);
                 } else {
                     System.out.printf("%s: command not found\n", command);
                 }
@@ -137,7 +140,8 @@ public class Main {
 
     private static Path locateExecutable(String command) {
         String paths = System.getenv("PATH");
-        if (paths == null) return null;
+        if (paths == null)
+            return null;
         String[] path = paths.split(File.pathSeparator);
         for (String dir : path) {
             Path fileToCheck = Paths.get(dir).resolve(command);
@@ -148,18 +152,27 @@ public class Main {
         return null;
     }
 
-    private static void runExecutable(String command, String[] commandArgs) {
+    private static void runExecutable(String command, String[] commandArgs, File targetFile, boolean append) {
         List<String> fullCommand = new ArrayList<>();
         fullCommand.add(command);
         Collections.addAll(fullCommand, commandArgs);
-        
+
         ProcessBuilder pb = new ProcessBuilder(fullCommand);
         pb.directory(currentDirectory.toFile());
-        
-        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+        if (targetFile != null) {
+            if (append) {
+                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetFile));
+            } else {
+                pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
+            }
+        } else {
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        }
+
         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-        
+
         try {
             Process process = pb.start();
             process.waitFor();
