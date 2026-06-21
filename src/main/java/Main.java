@@ -398,6 +398,20 @@ public class Main {
     }
 
     private static void executePipeline(List<String> tokens) {
+        List<List<String>> pipeline = splitPipeline(tokens);
+
+        boolean hasBuiltin = pipeline.stream()
+                .anyMatch(cmd -> !cmd.isEmpty() &&
+                        builtins.containsKey(cmd.get(0)));
+
+        if (hasBuiltin) {
+            executeBuiltinPipeline(tokens);
+        } else {
+            executeExternalPipeline(tokens);
+        }
+    }
+
+    private static void executeBuiltinPipeline(List<String> tokens) {
         try {
             List<List<String>> pipeline = splitPipeline(tokens);
 
@@ -476,6 +490,42 @@ public class Main {
 
             for (Thread feeder : feeders) {
                 feeder.join();
+            }
+
+        } catch (Exception e) {
+            System.out.println("Pipeline error: " + e.getMessage());
+        }
+    }
+
+    private static void executeExternalPipeline(List<String> tokens) {
+        try {
+            List<List<String>> commands = splitPipeline(tokens);
+
+            List<ProcessBuilder> builders = new ArrayList<>();
+
+            for (int i = 0; i < commands.size(); i++) {
+                List<String> command = commands.get(i);
+
+                ProcessBuilder pb = new ProcessBuilder(command);
+                pb.directory(currentDirectory.toFile());
+
+                if (i == 0) {
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                if (i == commands.size() - 1) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                builders.add(pb);
+            }
+
+            List<Process> processes = ProcessBuilder.startPipeline(builders);
+
+            for (Process p : processes) {
+                p.waitFor();
             }
 
         } catch (Exception e) {
